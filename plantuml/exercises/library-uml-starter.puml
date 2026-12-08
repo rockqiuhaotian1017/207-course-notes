@@ -3,23 +3,6 @@ skinparam dpi 150
 skinparam classAttributeIconSize 0
 hide empty members
 
-' Your task (Chapter 8, Question 1): draw the UML class diagram for the library
-' specification — items, books, DVDs, reference-only items, members, librarians,
-' and holds.
-'
-' Define each type as a box, then connect them with the right arrows. One box
-' (Item) is filled in as an example — decide on the rest yourself. There is more
-' than one defensible answer.
-'
-' PlantUML cheat-sheet:
-'   interface Name { + method() : Type }
-'   abstract class Name { # field : Type }
-'   class Name { - field : Type }
-'   Parent    <|-- Child    ' generalization: Child extends Parent
-'   Interface <|.. Class    ' realization:    Class implements Interface
-' (Putting the parent/interface on the LEFT of the arrow keeps it on top, which
-'  is the convention used in these notes.)
-
 abstract class Item {
   - title : String
   - catalogueNumber : String
@@ -27,19 +10,137 @@ abstract class Item {
   + getCatalogueNumber() : String
 }
 
-' TODO: add boxes for Book and DVD. What differs between them — a whole class,
-'       or just the value of a loan-period field?
+interface Borrowable {
+  + getLoanPeriod() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + addHold(hold : Hold) : void
+}
 
-' TODO: reference-only items cannot be borrowed at all. Decide how to say that
-'       in the diagram: a subclass, or an interface (e.g. "Borrowable") that
-'       only some items realize?
+class Book {
+  - onLoan : boolean
+  - holds : List<Hold>
+  + getLoanPeriod() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + addHold(hold : Hold) : void
+}
 
-' TODO: add Member and Librarian. What do they have in common? Add the common
-'       supertype if you think one is warranted.
+class DVD {
+  - onLoan : boolean
+  - holds : List<Hold>
+  + getLoanPeriod() : int
+  + isOnLoan() : boolean
+  + borrow(member : Member) : void
+  + addHold(hold : Hold) : void
+}
 
-' TODO: add whatever represents a hold, and connect it to the classes that need
-'       to know about it.
+class ReferenceItem {
+}
 
-' TODO: add the arrows between all of your types.
+abstract class Person {
+  - name : String
+  + getName() : String
+}
 
+class Member {
+  - memberNumber : String
+  - lateFee : double
+  + login(memberNumber : String) : boolean
+  + borrowItem(item : Borrowable) : void
+  + placeHold(item : Borrowable) : void
+  + setLateFee(fee : double) : void
+}
+
+class Librarian {
+  + addItem(catalogue : Catalogue, item : Item) : void
+  + waiveLateFee(member : Member) : void
+}
+
+class Catalogue {
+  - items : List<Item>
+  + addItem(item : Item) : void
+  + findItem(catalogueNumber : String) : Item
+}
+
+class Hold {
+  - member : Member
+  - item : Borrowable
+}
+
+Item <|-- Book
+Item <|-- DVD
+Item <|-- ReferenceItem
+
+Borrowable <|.. Book
+Borrowable <|.. DVD
+
+Person <|-- Member
+Person <|-- Librarian
+
+Catalogue "1" o-- "0..*" Item
+Member "1" -- "0..*" Hold
+Borrowable "1" -- "0..*" Hold
+
+Member ..> Borrowable : borrows
+Librarian ..> Catalogue : adds items
+Librarian ..> Member : waives fees
+
+note right of Book
+  Loan period: 21 days
+end note
+
+note right of DVD
+  Loan period: 7 days
+end note
+
+note right of ReferenceItem
+  Cannot be borrowed
+end note
+' Question 1: Noun-verb analysis
+'
+' Candidate classes:
+' Item, Book, DVD, ReferenceItem, Member,
+' Librarian, Catalogue, Hold.
+'
+' Rejected nouns:
+' Title: attribute of Item.
+' Catalogue number: attribute of Item.
+' Member number: attribute of Member.
+' Late fee: attribute of Member.
+' Loan period: property of a borrowable item.
+' Library: represented by the collaborating classes.
+'
+' Responsibilities:
+' Member: login, borrow items, place holds.
+' Borrowable: borrow, check loan status, store holds.
+' Catalogue: store and find items.
+' Librarian: add items and waive late fees.
+'
+' Design decisions:
+' Book, DVD and ReferenceItem extend Item.
+' Only Book and DVD implement Borrowable.
+' Member and Librarian extend Person to share common state.
+' Book and DVD are separate classes because they
+' represent different item types and loan periods.
+' Alternatively, loan period could be a field.
+
+' Question 2: Scenario walk-through
+'
+' 1. Member calls placeHold(item).
+' 2. Member checks item.isOnLoan().
+' 3. If the item is on loan, Member creates a Hold.
+' 4. Hold records the Member and the Borrowable item.
+' 5. The item stores the Hold using addHold().
+'
+' Candidate 1: Book and DVD store their own loan status.
+' Advantage: simple availability checks.
+' Disadvantage: duplicated logic.
+'
+' Candidate 2: A separate Loan class tracks loan records.
+' Advantage: supports borrowing history and due dates.
+' Disadvantage: additional complexity.
+'
+' This design chooses Candidate 1 because the
+' specification does not require loan history.
 @enduml
